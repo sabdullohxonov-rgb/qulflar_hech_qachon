@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Qulflar hech qachon kalitsiz yasalmaganidek</title>
+
+  <!-- Tailwind CSS CDN for responsive viewport layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Playfair Display serif typography for poetic subtitles -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,400;1,600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Pure black distraction-free fullscreen lock */
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background-color: #000000;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* Centered 9:16 vertical stage scaled cleanly to fit any viewport */
+    #stageCanvas {
+      display: block;
+      aspect-ratio: 9 / 16;
+      max-width: 100vw;
+      max-height: 100dvh;
+      width: auto;
+      height: 100%;
+      object-fit: contain;
+      cursor: pointer;
+    }
+
+    @media (max-aspect-ratio: 9 / 16) {
+      #stageCanvas {
+        width: 100%;
+        height: auto;
+      }
+    }
+
+    /* Minimal translucent circular Play / Replay button */
+    .play-circle {
+      background: rgba(4, 9, 20, 0.42);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(246, 198, 103, 0.42);
+      box-shadow:
+        0 0 40px rgba(246, 198, 103, 0.22),
+        inset 0 0 18px rgba(255, 223, 160, 0.08);
+      transition:
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.25s ease,
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+    }
+
+    .play-circle:hover {
+      transform: scale(1.06);
+      background: rgba(13, 31, 60, 0.52);
+      border-color: rgba(255, 223, 160, 0.72);
+      box-shadow:
+        0 0 54px rgba(246, 198, 103, 0.36),
+        inset 0 0 22px rgba(255, 223, 160, 0.14);
+    }
+
+    .play-circle:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body class="bg-black w-screen h-[100dvh] overflow-hidden flex items-center justify-center">
+  <!-- Fullscreen centered 9:16 stage -->
+  <main class="relative w-full h-full flex items-center justify-center bg-black">
+    <!-- Crisp 1080x1920 vertical HTML5 Canvas -->
+    <canvas id="stageCanvas" width="1080" height="1920" aria-label="2D Siluet Animatsiya"></canvas>
+
+    <!-- Single translucent circular Play / Replay overlay (vanishes smoothly during playback) -->
+    <button
+      id="overlayBtn"
+      type="button"
+      aria-label="Ijro etish"
+      class="fixed inset-0 z-20 flex items-center justify-center bg-black/10 transition-opacity duration-500 ease-out focus:outline-none cursor-pointer"
+    >
+      <span class="play-circle w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center">
+        <!-- Play Icon -->
+        <svg id="playIcon" class="w-8 h-8 sm:w-10 sm:h-10 text-[#ffdfa0] ml-1" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5.14v13.72a1 1 0 001.52.85l10.6-6.86a1 1 0 000-1.7L9.52 4.29A1 1 0 008 5.14z" />
+        </svg>
+
+        <!-- Replay Icon -->
+        <svg id="replayIcon" class="hidden w-8 h-8 sm:w-10 sm:h-10 text-[#ffdfa0]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </span>
+    </button>
+  </main>
+
+  <!-- Hidden media element supporting both audio.mp4 and audio.mp3 seamlessly on mobile & desktop -->
+  <video id="mediaTrack" playsinline preload="auto" class="hidden"></video>
+
+  <script>
+    /**
+     * =========================================================================
+     * sadi.vsn — "Qulflar hech qachon kalitsiz yasalmaganidek..."
+     * Fullscreen 9:16 HTML5 Canvas 2D Silhouette Animation (1080x1920 · 14.27s)
+     * Viewer-Only GitHub Pages Build
+     * =========================================================================
+     */
+
+    const W = 1080;
+    const H = 1920;
+    const TOTAL_DURATION = 14.27;
+    const CROSSFADE_DUR = 0.55; // Smooth 0.55s crossfade transitions between scenes
+
+    // Exact 4-Scene Timeline Boundaries
+    const SCENES = [
+      { id: 0, start: 0.0, end: 3.9 },    // Scene 1: Closed ornate arched gate, padlock & golden key
+      { id: 1, start: 3.9, end: 8.2 },    // Scene 2: Courtyard, weary silhouette, golden beam & unlock
+      { id: 2, start: 8.2, end: 11.4 },   // Scene 3: Musical climax — gates swing wide open, stepping into light
+      { id: 3, start: 11.4, end: 14.27 }, // Scene 4: Wide poetic vista, illuminated pathway & fade to black
+    ];
+
+    // Exact Uzbek Subtitle Cues (Scenes 3 & 4 intentionally have NO subtitle text)
+    const SUBTITLES = [
+      {
+        start: 0.4,
+        end: 3.8,
+        lines: ['Qulflar hech qachon', 'kalitsiz yasalmaganidek...'],
+      },
+      {
+        start: 4.0,
+        end: 8.1,
+        lines: ['Alloh ham yechimi bo‘lmagan', 'sinovlarni senga ravo ko‘rmaydi.'],
+      },
+    ];
+
+    // DOM References
+    const mainCanvas = document.getElementById('stageCanvas');
+    const mainCtx = mainCanvas.getContext('2d', { alpha: false });
+    const mediaTrack = document.getElementById('mediaTrack');
+    const overlayBtn = document.getElementById('overlayBtn');
+    const playIcon = document.getElementById('playIcon');
+    const replayIcon = document.getElementById('replayIcon');
+
+    // Dual 1080x1920 offscreen canvases for clean 0.55s cross-dissolve compositing
+    const offA = document.createElement('canvas');
+    offA.width = W;
+    offA.height = H;
+    const ctxA = offA.getContext('2d');
+
+    const offB = document.createElement('canvas');
+    offB.width = W;
+    offB.height = H;
+    const ctxB = offB.getContext('2d');
+
+    // Subtle cinematic grain overlay generated once
+    const grainCanvas = document.createElement('canvas');
+    grainCanvas.width = 216;
+    grainCanvas.height = 384;
+    const grainCtx = grainCanvas.getContext('2d');
+    (function buildFilmGrain() {
+      const img = grainCtx.createImageData(grainCanvas.width, grainCanvas.height);
+      const data = img.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const v = Math.floor(Math.random() * 255);
+        data[i] = v;
+        data[i + 1] = v;
+        data[i + 2] = v;
+        data[i + 3] = 9;
+      }
+      grainCtx.putImageData(img, 0, 0);
+    })();
+
+    // Playback & Audio Sync State
+    const AUDIO_CANDIDATES = ['audio.mp4', 'audio.mp3'];
+    const state = {
+      currentTime: 0,
+      isPlaying: false,
+      hasStarted: false,
+      isEnded: false,
+      lastTs: 0,
+      audioIndex: 0,
+      audioReady: false,
+      audioActive: false,
+    };
+
+    // =========================================================================
+    // AUDIO PROBE & GRACEFUL FALLBACK (audio.mp4 -> audio.mp3 -> internal timer)
+    // =========================================================================
+    function probeNextAudioSource() {
+      if (state.audioIndex >= AUDIO_CANDIDATES.length) {
+        state.audioReady = false;
+        state.audioActive = false;
+        return;
+      }
+      try {
+        mediaTrack.src = AUDIO_CANDIDATES[state.audioIndex];
+        mediaTrack.load();
+      } catch (_) {
+        state.audioIndex += 1;
+        probeNextAudioSource();
+      }
+    }
+
+    mediaTrack.addEventListener('canplay', () => {
+      state.audioReady = true;
+    });
+
+    mediaTrack.addEventListener('error', () => {
+      state.audioReady = false;
+      state.audioActive = false;
+      state.audioIndex += 1;
+      probeNextAudioSource();
+    });
+
+    // =========================================================================
+    // MATH, EASING & DETERMINISTIC PRNG UTILITIES
+    // =========================================================================
+    function mulberry32(seed) {
+      return function () {
+        let t = (seed += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function smoothstep(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function easeOutCubic(t) {
+      const x = clamp(t, 0, 1);
+      return 1 - Math.pow(1 - x, 3);
+    }
+
+    function easeInOutCubic(t) {
+      const x = clamp(t, 0, 1);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    // =========================================================================
+    // DETERMINISTIC PROCEDURAL SCENE PARTICLES & LAYERS
+    // =========================================================================
+    const rng = mulberry32(2026112701);
+
+    // Midnight twinkling starfield
+    const STARS = Array.from({ length: 150 }, () => ({
+      x: rng() * W,
+      y: 25 + rng() * 1100,
+      r: 0.9 + rng() * 2.4,
+      phase: rng() * Math.PI * 2,
+      speed: 1.2 + rng() * 2.6,
+      twinkleCross: rng() > 0.85,
+    }));
+
+    // Translucent drifting fog wisps
+    const FOG_WISPS = Array.from({ length: 12 }, () => ({
+      x0: rng() * (W + 600) - 300,
+      y: 780 + rng() * 880,
+      rx: 260 + rng() * 320,
+      ry: 55 + rng() * 95,
+      vx: 16 + rng() * 28,
+      alpha: 0.05 + rng() * 0.08,
+      phase: rng() * Math.PI * 2,
+    }));
+
+    // Floating warm golden dust particles / embers
+    const GOLDEN_DUST = Array.from({ length: 95 }, () => ({
+      x0: rng() * W,
+      y0: rng() * H,
+      r: 1.6 + rng() * 4.4,
+      vx: (rng() - 0.5) * 28,
+      vy: -28 - rng() * 68,
+      sway: 14 + rng() * 30,
+      phase: rng() * Math.PI * 2,
+      alpha: 0.26 + rng() * 0.68,
+    }));
+
+    // Delicate golden leaves rising in Scene 3 climax
+    const GOLDEN_LEAVES = Array.from({ length: 28 }, () => ({
+      x0: 180 + rng() * 720,
+      y0: 760 + rng() * 1100,
+      size: 10 + rng() * 14,
+      vx: (rng() - 0.5) * 58,
+      vy: -95 - rng() * 115,
+      rot0: rng() * Math.PI * 2,
+      rotSpeed: (rng() - 0.5) * 3.2,
+      phase: rng() * Math.PI * 2,
+      alpha: 0.45 + rng() * 0.48,
+    }));
+
+    // Key micro-sparks hovering around the antique golden key
+    const KEY_SPARKS = Array.from({ length: 22 }, () => ({
+      angle: rng() * Math.PI * 2,
+      dist: 24 + rng() * 88,
+      r: 1.4 + rng() * 3.0,
+      speed: 0.7 + rng() * 1.4,
+      phase: rng() * Math.PI * 2,
+    }));
+
+    // =========================================================================
+    // SHARED VISUAL PRIMITIVES ('sadi.vsn' Aesthetic)
+    // =========================================================================
+
+    /**
+     * Deep midnight blue sky gradient (#040914 to #0d1f3c).
+     */
+    function drawMidnightSky(ctx, topY, bottomY, horizonWarmth = 0) {
+      const grad = ctx.createLinearGradient(0, topY, 0, bottomY);
+      grad.addColorStop(0, '#040914');
+      grad.addColorStop(0.58, '#0b1b36');
+      grad.addColorStop(0.88, '#0d1f3c');
+      grad.addColorStop(1, horizonWarmth > 0 ? '#182a45' : '#0b1830');
+      ctx.fillStyle = grad;
+      ctx.fillRect(-120, topY - 80, W + 240, bottomY - topY + 180);
+
+      if (horizonWarmth > 0.01) {
+        const hGlow = ctx.createRadialGradient(W * 0.5, bottomY, 10, W * 0.5, bottomY, 640);
+        hGlow.addColorStop(0, `rgba(255, 223, 160, ${0.32 * horizonWarmth})`);
+        hGlow.addColorStop(0.45, `rgba(246, 198, 103, ${0.14 * horizonWarmth})`);
+        hGlow.addColorStop(1, 'rgba(246, 198, 103, 0)');
+        ctx.fillStyle = hGlow;
+        ctx.fillRect(-100, bottomY - 620, W + 200, 680);
+      }
+    }
+
+    /**
+     * Twinkling starry midnight sky.
+     */
+    function drawStarfield(ctx, t, alpha = 1, maxY = 1150) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      for (const s of STARS) {
+        if (s.y > maxY) continue;
+        const tw = 0.35 + 0.65 * Math.sin(t * s.speed + s.phase);
+        const a = alpha * (0.24 + 0.72 * tw);
+        ctx.fillStyle = `rgba(255, 244, 218, ${a})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (s.twinkleCross && tw > 0.74) {
+          ctx.strokeStyle = `rgba(255, 223, 160, ${a * 0.6})`;
+          ctx.lineWidth = 1.2;
+          const arm = s.r * 3.5;
+          ctx.beginPath();
+          ctx.moveTo(s.x - arm, s.y);
+          ctx.lineTo(s.x + arm, s.y);
+          ctx.moveTo(s.x, s.y - arm);
+          ctx.lineTo(s.x, s.y + arm);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Glowing warm crescent moon with soft atmospheric bloom.
+     */
+    function drawCrescentMoon(ctx, cx, cy, r, alpha = 1) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      const halo = ctx.createRadialGradient(cx, cy, r * 0.25, cx, cy, r * 4.6);
+      halo.addColorStop(0, 'rgba(255, 223, 160, 0.45)');
+      halo.addColorStop(0.35, 'rgba(246, 198, 103, 0.16)');
+      halo.addColorStop(1, 'rgba(246, 198, 103, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 4.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.42);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0.56, Math.PI * 2 - 0.56, false);
+      ctx.arc(r * 0.44, 0, r * 0.84, Math.PI * 2 - 0.84, 0.84, true);
+      ctx.closePath();
+
+      const moonGrad = ctx.createLinearGradient(-r, -r, r, r);
+      moonGrad.addColorStop(0, '#fff9e6');
+      moonGrad.addColorStop(0.55, '#ffdfa0');
+      moonGrad.addColorStop(1, '#e5aa45');
+      ctx.fillStyle = moonGrad;
+      ctx.shadowColor = 'rgba(246, 198, 103, 0.72)';
+      ctx.shadowBlur = 24;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    /**
+     * Softly drifting translucent atmospheric fog wisps.
+     */
+    function drawAtmosphericFog(ctx, t, alpha = 1, tint = '145, 178, 220') {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      for (const f of FOG_WISPS) {
+        const fx = (((f.x0 + f.vx * t) % (W + 700)) + (W + 700)) % (W + 700) - 350;
+        const fy = f.y + Math.sin(t * 0.45 + f.phase) * 16;
+        const g = ctx.createRadialGradient(fx, fy, 10, fx, fy, f.rx);
+        g.addColorStop(0, `rgba(${tint}, ${f.alpha * alpha})`);
+        g.addColorStop(0.55, `rgba(${tint}, ${f.alpha * alpha * 0.4})`);
+        g.addColorStop(1, `rgba(${tint}, 0)`);
+        ctx.fillStyle = g;
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.scale(1, f.ry / f.rx);
+        ctx.beginPath();
+        ctx.arc(0, 0, f.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Floating warm golden dust particles / embers rising upward.
+     */
+    function drawGoldenDust(ctx, t, alpha = 1, speedMult = 1.0, minY = 80, maxY = H - 80) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      const spanY = maxY - minY;
+      for (const p of GOLDEN_DUST) {
+        const px =
+          (((p.x0 + p.vx * t * speedMult + Math.sin(t * 1.3 + p.phase) * p.sway) % W) + W) % W;
+        const py =
+          ((((p.y0 + p.vy * t * speedMult) % spanY) + spanY) % spanY) + minY;
+        const tw = 0.4 + 0.6 * Math.sin(t * 2.9 + p.phase);
+        const a = p.alpha * tw * alpha;
+
+        const g = ctx.createRadialGradient(px, py, 0.5, px, py, p.r * 3.8);
+        g.addColorStop(0, `rgba(255, 245, 218, ${a})`);
+        g.addColorStop(0.4, `rgba(246, 198, 103, ${a * 0.5})`);
+        g.addColorStop(1, 'rgba(246, 198, 103, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r * 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Detailed glowing antique golden key with ornate bow, collar, shaft, and intricate teeth.
+     */
+    function drawGoldenKey(ctx, cx, cy, scale, rotation, alpha, t, sparkIntensity = 1) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotation);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+
+      // Soft warm golden radial aura behind the key
+      const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, 125);
+      aura.addColorStop(0, `rgba(255, 242, 200, ${0.62 * alpha})`);
+      aura.addColorStop(0.35, `rgba(246, 198, 103, ${0.3 * alpha})`);
+      aura.addColorStop(1, 'rgba(246, 198, 103, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 125, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Key metallic golden gradient
+      const keyGrad = ctx.createLinearGradient(-40, -90, 40, 110);
+      keyGrad.addColorStop(0, '#fff7dc');
+      keyGrad.addColorStop(0.45, '#ffdfa0');
+      keyGrad.addColorStop(0.85, '#f6c667');
+      keyGrad.addColorStop(1, '#d39534');
+
+      ctx.strokeStyle = keyGrad;
+      ctx.fillStyle = keyGrad;
+      ctx.shadowColor = 'rgba(246, 198, 103, 0.85)';
+      ctx.shadowBlur = 18;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Ornate trefoil antique bow (top ring)
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(0, -64, 24, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(-18, -50, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(18, -50, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -86, 9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Decorative collar rings
+      ctx.fillRect(-11, -36, 22, 6);
+      ctx.fillRect(-8, -26, 16, 5);
+
+      // Slender key shaft
+      ctx.fillRect(-4.5, -24, 9, 108);
+
+      // Rounded tip
+      ctx.beginPath();
+      ctx.arc(0, 84, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Intricate key bit (teeth pointing left toward lock)
+      ctx.beginPath();
+      ctx.moveTo(-4, 48);
+      ctx.lineTo(-30, 48);
+      ctx.lineTo(-30, 56);
+      ctx.lineTo(-18, 56);
+      ctx.lineTo(-18, 64);
+      ctx.lineTo(-27, 64);
+      ctx.lineTo(-27, 72);
+      ctx.lineTo(-14, 72);
+      ctx.lineTo(-14, 79);
+      ctx.lineTo(-30, 79);
+      ctx.lineTo(-30, 86);
+      ctx.lineTo(-4, 86);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tiny orbiting light sparks around the key
+      if (sparkIntensity > 0.01) {
+        ctx.shadowBlur = 8;
+        for (const sp of KEY_SPARKS) {
+          const ang = sp.angle + t * sp.speed * 0.4;
+          const dist = sp.dist * (0.85 + 0.15 * Math.sin(t * 2.2 + sp.phase));
+          const sx = Math.cos(ang) * dist * 0.72;
+          const sy = Math.sin(ang) * dist * 1.15;
+          const sa = (0.35 + 0.65 * Math.sin(t * 3.8 + sp.phase)) * sparkIntensity * alpha;
+          ctx.fillStyle = `rgba(255, 246, 218, ${sa})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Detailed vintage silhouette padlock hanging at the gate's center seam.
+     */
+    function drawVintagePadlock(ctx, cx, cy, scale, openAmount = 0, goldenRim = 0.25, alpha = 1) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+
+      // Shackle (lifts slightly when unlocked)
+      const shackleLift = openAmount * 20;
+      ctx.save();
+      ctx.translate(0, -shackleLift);
+      ctx.strokeStyle = '#040811';
+      ctx.lineWidth = 17;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-30, -18);
+      ctx.lineTo(-30, -56);
+      ctx.arc(0, -56, 30, Math.PI, 0, false);
+      ctx.lineTo(30, -18 + openAmount * 14);
+      ctx.stroke();
+
+      // Subtle rim highlight on shackle
+      if (goldenRim > 0.01) {
+        ctx.strokeStyle = `rgba(255, 223, 160, ${goldenRim * 0.7})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, -56, 36, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Ornate heavy vintage padlock body
+      ctx.fillStyle = '#040811';
+      ctx.beginPath();
+      ctx.moveTo(-54, -22);
+      ctx.quadraticCurveTo(0, -34, 54, -22);
+      ctx.bezierCurveTo(66, 8, 60, 58, 38, 78);
+      ctx.quadraticCurveTo(0, 96, -38, 78);
+      ctx.bezierCurveTo(-60, 58, -66, 8, -54, -22);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle metallic contour edge
+      ctx.strokeStyle = `rgba(255, 223, 160, ${0.22 + goldenRim * 0.55})`;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Decorative rivets on lock body
+      ctx.fillStyle = `rgba(180, 200, 235, ${0.18 + goldenRim * 0.2})`;
+      for (const [rx, ry] of [[-38, -4], [38, -4], [-34, 56], [34, 56]]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Glowing/dark vintage keyhole at center
+      const khGlow = clamp(0.18 + goldenRim * 0.9, 0.18, 1);
+      ctx.fillStyle = `rgba(255, 223, 160, ${khGlow})`;
+      ctx.beginPath();
+      ctx.arc(0, 14, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-5, 19);
+      ctx.lineTo(5, 19);
+      ctx.lineTo(10, 48);
+      ctx.lineTo(-10, 48);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    /**
+     * Towering ornate arched double gate silhouette with wrought-iron filigree,
+     * stone pillars, and animated door swing (`openProgress`: 0 = firmly closed, 1 = wide open).
+     */
+    function drawOrnateArchedGate(ctx, cx, baseY, gateW, gateH, openProgress, backGlowIntensity = 0) {
+      const halfW = gateW * 0.5;
+      const archR = halfW;
+      const springY = baseY - gateH + archR; // Where the semicircular arch springs
+      const topY = baseY - gateH;
+
+      ctx.save();
+
+      // 1. Radiant golden light spilling from behind the arch opening when ajar/open
+      if (backGlowIntensity > 0.005) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, baseY);
+        ctx.lineTo(cx - halfW, springY);
+        ctx.arc(cx, springY, archR, Math.PI, 0, false);
+        ctx.lineTo(cx + halfW, baseY);
+        ctx.closePath();
+        ctx.clip();
+
+        // Warm interior doorway light gradient
+        const doorGlow = ctx.createRadialGradient(cx, baseY - gateH * 0.42, 18, cx, baseY - gateH * 0.42, gateH * 0.85);
+        doorGlow.addColorStop(0, `rgba(255, 252, 232, ${clamp(backGlowIntensity * 1.05, 0, 1)})`);
+        doorGlow.addColorStop(0.35, `rgba(255, 223, 160, ${clamp(backGlowIntensity * 0.88, 0, 0.95)})`);
+        doorGlow.addColorStop(0.72, `rgba(246, 198, 103, ${clamp(backGlowIntensity * 0.55, 0, 0.72)})`);
+        doorGlow.addColorStop(1, `rgba(246, 198, 103, ${clamp(backGlowIntensity * 0.18, 0, 0.25)})`);
+        ctx.fillStyle = doorGlow;
+        ctx.fillRect(cx - halfW - 20, topY - 20, gateW + 40, gateH + 40);
+        ctx.restore();
+      }
+
+      // 2. Flanking heavy stone archway walls & ornate pillars
+      ctx.fillStyle = '#040811';
+      const pillarW = Math.max(70, gateW * 0.16);
+      // Left wall & pillar
+      ctx.fillRect(cx - halfW - pillarW, springY - 35, pillarW, baseY - (springY - 35));
+      ctx.fillRect(-140, springY + 110, cx - halfW - pillarW + 150, baseY - (springY + 110));
+      // Right wall & pillar
+      ctx.fillRect(cx + halfW, springY - 35, pillarW, baseY - (springY - 35));
+      ctx.fillRect(cx + halfW + pillarW - 10, springY + 110, W + 280, baseY - (springY + 110));
+
+      // Ornate stone pillar capitals & finials
+      for (const side of [-1, 1]) {
+        const px = side === -1 ? cx - halfW - pillarW * 0.5 : cx + halfW + pillarW * 0.5;
+        ctx.beginPath();
+        ctx.roundRect(px - pillarW * 0.62, springY - 56, pillarW * 1.24, 28, 6);
+        ctx.fill();
+        // Decorative stone lantern finial atop each pillar
+        ctx.beginPath();
+        ctx.arc(px, springY - 78, pillarW * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(px - 10, springY - 96);
+        ctx.lineTo(px, springY - 122);
+        ctx.lineTo(px + 10, springY - 96);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Stone outer arch frame over the gateway
+      ctx.strokeStyle = '#040811';
+      ctx.lineWidth = Math.max(28, gateW * 0.055);
+      ctx.beginPath();
+      ctx.arc(cx, springY, archR + ctx.lineWidth * 0.45, Math.PI, 0, false);
+      ctx.stroke();
+
+      // Ornate arch crown crest at the apex
+      ctx.fillStyle = '#040811';
+      ctx.beginPath();
+      ctx.moveTo(cx - 24, topY - 18);
+      ctx.quadraticCurveTo(cx, topY - 82, cx + 24, topY - 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle rim highlight along inner stone arch
+      if (backGlowIntensity > 0.05) {
+        ctx.strokeStyle = `rgba(255, 223, 160, ${clamp(backGlowIntensity * 0.72, 0, 0.75)})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, springY, archR + 2, Math.PI, 0, false);
+        ctx.stroke();
+      }
+
+      // 3. Left & Right Double Gate Doors (swing symmetrically via perspective foreshortening)
+      // At openProgress = 0 -> cos(0) = 1 (fully closed meeting at cx)
+      // At openProgress = 1 -> swings wide open (~76 deg) leaving clear glowing center
+      const swingAngle = openProgress * 1.34;
+      const scaleX = Math.max(0.18, Math.cos(swingAngle));
+      const skewY = Math.sin(swingAngle) * 0.14;
+
+      for (const side of [-1, 1]) {
+        const hingeX = cx + side * halfW;
+        ctx.save();
+        ctx.translate(hingeX, baseY);
+        // Perspective transform for swinging gate leaf
+        ctx.transform(-side * scaleX, skewY, 0, 1, 0, 0);
+
+        // Now local coordinates: x = 0 is the outer hinge, x = halfW is the center seam, y = 0 is bottom, y = -gateH is top
+        const doorW = halfW - 3;
+        const doorRectH = baseY - springY;
+
+        // Clip to the half-arch shape of this door leaf
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -doorRectH);
+        // Quarter-arch curve from outer hinge up to center apex
+        ctx.arc(halfW, -doorRectH, archR, Math.PI, Math.PI * 1.5, false);
+        ctx.lineTo(doorW, 0);
+        ctx.closePath();
+        ctx.clip();
+
+        // Solid dark lower kick-panel (ornate base)
+        ctx.fillStyle = '#040811';
+        ctx.fillRect(0, -doorRectH * 0.28, doorW, doorRectH * 0.28);
+
+        // Semi-opaque dark backing when nearly closed so scene 1/2 feel firmly sealed
+        const sealOpacity = clamp(1 - openProgress * 1.4, 0.25, 0.88);
+        ctx.fillStyle = `rgba(4, 9, 18, ${sealOpacity})`;
+        ctx.fillRect(0, -gateH, doorW, gateH);
+
+        // Vertical wrought-iron bars
+        ctx.fillStyle = '#040811';
+        const barCount = 5;
+        for (let b = 0; b <= barCount; b++) {
+          const bx = (b / barCount) * (doorW - 10);
+          ctx.fillRect(bx, -gateH, 10, gateH);
+        }
+
+        // Horizontal decorative cross rails
+        ctx.fillRect(0, -doorRectH * 0.28 - 14, doorW, 18);
+        ctx.fillRect(0, -doorRectH * 0.65, doorW, 16);
+        ctx.fillRect(0, -doorRectH, doorW, 18);
+
+        // Wrought-iron scroll filigree curls inside upper & middle panels
+        ctx.strokeStyle = '#040811';
+        ctx.lineWidth = 7;
+        for (let b = 0; b < barCount; b++) {
+          const mx = ((b + 0.5) / barCount) * (doorW - 10) + 5;
+          // Middle filigree ring
+          ctx.beginPath();
+          ctx.arc(mx, -doorRectH * 0.47, doorW * 0.085, 0, Math.PI * 2);
+          ctx.stroke();
+          // Upper arch scrollwork
+          ctx.beginPath();
+          ctx.arc(mx, -doorRectH * 0.82, doorW * 0.08, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Decorative arch fan ribs in top quarter-arch
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(halfW, -doorRectH, archR * 0.62, Math.PI, Math.PI * 1.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(halfW, -doorRectH, archR * 0.34, Math.PI, Math.PI * 1.5);
+        ctx.stroke();
+
+        // Heavy outer & inner vertical gate frame stiles
+        ctx.fillRect(0, -gateH, 18, gateH);
+        ctx.fillRect(doorW - 16, -gateH, 16, gateH);
+
+        ctx.restore();
+
+        // Warm golden rim-light tracing the inner edge of the opening door leaf
+        const rimAlpha = 0.12 + backGlowIntensity * 0.78;
+        ctx.strokeStyle = `rgba(255, 223, 160, ${clamp(rimAlpha, 0, 0.92)})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(doorW - 1, 0);
+        ctx.lineTo(doorW - 1, -gateH + 6);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Lone human silhouette with configurable posture:
+     * - `slump`: 0 = upright resolved posture, 1 = weary slumped shoulders & bowed head
+     * - `walkPhase`: continuous radian angle for walking stride (null = standing still)
+     * - `rimColor`: CSS color for subtle edge rim-lighting
+     */
+    function drawHumanSilhouette(ctx, cx, footY, scale, slump = 0, walkPhase = null, rimColor = 'rgba(180, 210, 255, 0.35)') {
+      ctx.save();
+      ctx.translate(cx, footY);
+      ctx.scale(scale, scale);
+
+      const isWalking = walkPhase !== null;
+      const strideA = isWalking ? Math.sin(walkPhase) * 26 : -10;
+      const strideB = isWalking ? Math.sin(walkPhase + Math.PI) * 26 : 10;
+      const liftA = isWalking ? Math.max(0, Math.cos(walkPhase)) * 12 : 0;
+      const liftB = isWalking ? Math.max(0, Math.cos(walkPhase + Math.PI)) * 12 : 0;
+      const bob = isWalking ? Math.abs(Math.sin(walkPhase)) * 5 : 0;
+
+      ctx.translate(0, -bob);
+
+      ctx.fillStyle = '#040811';
+      ctx.strokeStyle = '#040811';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Legs (back view / walking away into depth)
+      ctx.lineWidth = 26;
+      // Left leg
+      ctx.beginPath();
+      ctx.moveTo(-18, -172);
+      ctx.quadraticCurveTo(-22, -88, -18 + strideA * 0.25, -8 - liftA);
+      ctx.stroke();
+      // Right leg
+      ctx.beginPath();
+      ctx.moveTo(18, -172);
+      ctx.quadraticCurveTo(22, -88, 18 + strideB * 0.25, -8 - liftB);
+      ctx.stroke();
+
+      // Shoes
+      ctx.beginPath();
+      ctx.ellipse(-18 + strideA * 0.25, -5 - liftA, 15, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(18 + strideB * 0.25, -5 - liftB, 15, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Long dark coat / jacket torso
+      const shoulderDrop = slump * 16;
+      const shoulderNarrow = slump * 7;
+      ctx.beginPath();
+      ctx.moveTo(-44, -142);
+      ctx.bezierCurveTo(-52, -225, -58 + shoulderNarrow, -312 + shoulderDrop, -38 + shoulderNarrow, -338 + shoulderDrop);
+      ctx.quadraticCurveTo(0, -352 + shoulderDrop * 1.15, 38 - shoulderNarrow, -338 + shoulderDrop);
+      ctx.bezierCurveTo(58 - shoulderNarrow, -312 + shoulderDrop, 52, -225, 44, -142);
+      ctx.quadraticCurveTo(0, -134, -44, -142);
+      ctx.closePath();
+      ctx.fill();
+
+      // Arms (gentle swing when walking, relaxed at sides when standing)
+      const armSwing = isWalking ? Math.sin(walkPhase) * 14 : 0;
+      ctx.lineWidth = 20;
+      ctx.beginPath();
+      ctx.moveTo(-42 + shoulderNarrow, -322 + shoulderDrop);
+      ctx.quadraticCurveTo(-54, -248, -46, -186 - armSwing * 0.45);
+      ctx.moveTo(42 - shoulderNarrow, -322 + shoulderDrop);
+      ctx.quadraticCurveTo(54, -248, 46, -186 + armSwing * 0.45);
+      ctx.stroke();
+
+      // Head (bowed downward when slump > 0, lifted confidently when slump === 0)
+      const headY = -384 + slump * 24;
+      const headR = 32;
+      ctx.beginPath();
+      ctx.arc(0, headY, headR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle rim-lighting tracing crown of head & shoulders
+      if (rimColor) {
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, headY, headR + 1, -2.55, -0.59);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-46 + shoulderNarrow, -316 + shoulderDrop);
+        ctx.quadraticCurveTo(-38 + shoulderNarrow, -342 + shoulderDrop, -16, -346 + shoulderDrop);
+        ctx.moveTo(46 - shoulderNarrow, -316 + shoulderDrop);
+        ctx.quadraticCurveTo(38 - shoulderNarrow, -342 + shoulderDrop, 16, -346 + shoulderDrop);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // SCENE 1 (0.0s – 3.9s): CLOSED ORNATE GATE, PADLOCK & GOLDEN KEY
+    // =========================================================================
+    function drawScene1(ctx, t, localT) {
+      const progress = clamp(localT / 3.9, 0, 1);
+
+      ctx.save();
+      // Subtle slow cinematic camera push-in
+      const zoom = lerp(1.0, 1.075, progress);
+      ctx.translate(W * 0.5, H * 0.56);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W * 0.5, -H * 0.56);
+
+      // 1. Deep starry midnight sky & glowing warm crescent moon
+      drawMidnightSky(ctx, 0, H, 0.08);
+      drawStarfield(ctx, t, 0.96, 1180);
+      drawCrescentMoon(ctx, W * 0.5, 315, 68, 0.98);
+
+      // Soft nocturnal glow behind the towering gate silhouette so bars stand out cleanly
+      const behindGateGlow = ctx.createRadialGradient(W * 0.5, 1120, 40, W * 0.5, 1080, 560);
+      behindGateGlow.addColorStop(0, 'rgba(34, 68, 118, 0.42)');
+      behindGateGlow.addColorStop(0.6, 'rgba(13, 31, 60, 0.22)');
+      behindGateGlow.addColorStop(1, 'rgba(4, 9, 20, 0)');
+      ctx.fillStyle = behindGateGlow;
+      ctx.fillRect(0, 480, W, 1180);
+
+      // 2. Softly drifting translucent fog wisps behind the gate
+      drawAtmosphericFog(ctx, t, 0.85, '145, 182, 228');
+
+      // 3. Towering ornate arched double gate firmly closed in center-lower frame
+      const gateBaseY = 1660;
+      const gateW = 710;
+      const gateH = 980;
+      drawOrnateArchedGate(ctx, W * 0.5, gateBaseY, gateW, gateH, 0, 0.04);
+
+      // Dark stone ground beneath gate
+      ctx.fillStyle = '#03060d';
+      ctx.fillRect(-100, gateBaseY - 4, W + 200, H - gateBaseY + 120);
+
+      // 4. Detailed vintage silhouette padlock hanging prominently at center seam
+      const lockX = W * 0.5;
+      const lockY = 1145;
+      // Materialize progress of the golden key (starts faintly visible at t=0 for gorgeous initial preview, blooms brightly by 2.2s)
+      const keyAlpha = state.hasStarted ? lerp(0.12, 1.0, smoothstep(0.25, 2.35, localT)) : 0.72;
+      const lockRim = 0.22 + keyAlpha * 0.45;
+      drawVintagePadlock(ctx, lockX, lockY, 1.28, 0, lockRim, 1);
+
+      // 5. Delicate glowing golden antique key hovering gently beside the padlock
+      const keyHoverY = Math.sin(t * 2.2) * 14;
+      const keyRot = -0.18 + Math.sin(t * 1.4) * 0.06;
+      const keyX = lockX + 165;
+      const keyY = lockY - 12 + keyHoverY;
+      drawGoldenKey(ctx, keyX, keyY, 1.18, keyRot, keyAlpha, t, keyAlpha);
+
+      // Subtle foreground fog wisps & warm floating dust particles
+      drawAtmosphericFog(ctx, t * 1.25 + 3.0, 0.55, '165, 192, 232');
+      drawGoldenDust(ctx, t, 0.28 + keyAlpha * 0.42, 0.55, 420, 1720);
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // SCENE 2 (3.9s – 8.2s): COURTYARD, WEARY SILHOUETTE, BEAM & UNLOCK
+    // =========================================================================
+    function drawScene2(ctx, t, localT) {
+      const progress = clamp(localT / 4.3, 0, 1);
+
+      // Key milestone timings (global t: beam at 5.5s, unlock at 7.0s, crack open 7.1s–8.2s)
+      const beamAppear = smoothstep(5.35, 6.45, t);
+      const keyGlide = easeInOutCubic(smoothstep(5.55, 6.92, t));
+      const keyVisible = smoothstep(5.45, 5.95, t) * (1 - smoothstep(7.02, 7.25, t));
+      const unlockPulse = t >= 6.95 && t <= 7.65 ? Math.sin(((t - 6.95) / 0.7) * Math.PI) : 0;
+      const lockUnlocked = smoothstep(6.95, 7.2, t);
+      const lockFadeOut = 1 - smoothstep(7.15, 7.65, t);
+      const gateCrack = easeInOutCubic(smoothstep(7.08, 8.2, t)) * 0.14; // Begins to crack open slightly
+      const shaftIntensity = smoothstep(7.05, 8.2, t);
+
+      ctx.save();
+      // Gentle cinematic slow push-in toward the gate
+      const zoom = lerp(1.0, 1.055, progress);
+      ctx.translate(W * 0.5, H * 0.62);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W * 0.5, -H * 0.62);
+
+      // 1. Quiet starry midnight courtyard sky & moon
+      drawMidnightSky(ctx, 0, 1380, shaftIntensity * 0.35);
+      drawStarfield(ctx, t, 0.92, 1020);
+      drawCrescentMoon(ctx, 215, 290, 56, 0.92);
+
+      // Distant soft courtyard wall / cypress silhouettes
+      ctx.fillStyle = '#050b18';
+      ctx.fillRect(-100, 1140, W + 200, 320);
+
+      // 2. Towering closed arched gate ahead in the courtyard
+      const gateBaseY = 1395;
+      const gateW = 610;
+      const gateH = 850;
+      drawOrnateArchedGate(ctx, W * 0.5, gateBaseY, gateW, gateH, gateCrack, shaftIntensity * 0.92);
+
+      // Quiet dark stone courtyard ground
+      const groundGrad = ctx.createLinearGradient(0, gateBaseY, 0, H);
+      groundGrad.addColorStop(0, '#070e1d');
+      groundGrad.addColorStop(0.5, '#040812');
+      groundGrad.addColorStop(1, '#020409');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(-100, gateBaseY - 2, W + 200, H - gateBaseY + 120);
+
+      // Subtle cool moonlight sheen on courtyard stones
+      const moonFloor = ctx.createRadialGradient(W * 0.5, gateBaseY + 140, 20, W * 0.5, gateBaseY + 180, 480);
+      moonFloor.addColorStop(0, 'rgba(130, 168, 225, 0.12)');
+      moonFloor.addColorStop(1, 'rgba(130, 168, 225, 0)');
+      ctx.fillStyle = moonFloor;
+      ctx.fillRect(0, gateBaseY, W, 540);
+
+      // 3. Soft warm golden beam descending from above (starts around 5.5s)
+      if (beamAppear > 0.01) {
+        ctx.save();
+        const beamGrad = ctx.createLinearGradient(W * 0.5, 0, W * 0.5, gateBaseY + 80);
+        beamGrad.addColorStop(0, `rgba(255, 238, 192, ${0.06 * beamAppear})`);
+        beamGrad.addColorStop(0.35, `rgba(255, 223, 160, ${0.26 * beamAppear})`);
+        beamGrad.addColorStop(0.85, `rgba(246, 198, 103, ${0.18 * beamAppear})`);
+        beamGrad.addColorStop(1, 'rgba(246, 198, 103, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 - 75, -40);
+        ctx.lineTo(W * 0.5 + 75, -40);
+        ctx.lineTo(W * 0.5 + 240, gateBaseY + 80);
+        ctx.lineTo(W * 0.5 - 240, gateBaseY + 80);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. Padlock at center seam & gliding golden key
+      const lockX = W * 0.5;
+      const lockY = 1045;
+      if (lockFadeOut > 0.01) {
+        drawVintagePadlock(ctx, lockX, lockY, 0.88, lockUnlocked, 0.25 + beamAppear * 0.65, lockFadeOut);
+      }
+
+      if (keyVisible > 0.01) {
+        // Key descends gracefully along a curved path into the padlock keyhole
+        const kx = lerp(W * 0.5 + 150, lockX + 20, keyGlide);
+        const ky = lerp(740, lockY + 12, keyGlide) - Math.sin(keyGlide * Math.PI) * 45;
+        const kRot = lerp(-0.55, -1.45, keyGlide);
+        drawGoldenKey(ctx, kx, ky, 0.78, kRot, keyVisible, t, 1.1);
+      }
+
+      // 5. Gentle golden unlock spark radiating at ~7.0s
+      if (unlockPulse > 0.01) {
+        ctx.save();
+        const sparkR = lerp(18, 195, easeOutCubic(clamp((t - 6.95) / 0.7, 0, 1)));
+        const spGlow = ctx.createRadialGradient(lockX, lockY, 4, lockX, lockY, sparkR);
+        spGlow.addColorStop(0, `rgba(255, 252, 232, ${0.95 * unlockPulse})`);
+        spGlow.addColorStop(0.35, `rgba(255, 223, 160, ${0.62 * unlockPulse})`);
+        spGlow.addColorStop(1, 'rgba(246, 198, 103, 0)');
+        ctx.fillStyle = spGlow;
+        ctx.beginPath();
+        ctx.arc(lockX, lockY, sparkR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp expanding golden halo ring
+        ctx.strokeStyle = `rgba(255, 238, 195, ${0.75 * unlockPulse})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(lockX, lockY, sparkR * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 8-point subtle unlock star glint
+        ctx.strokeStyle = `rgba(255, 250, 226, ${0.88 * unlockPulse})`;
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          const rLen = (i % 2 === 0 ? 1 : 0.55) * sparkR * 0.65;
+          ctx.beginPath();
+          ctx.moveTo(lockX, lockY);
+          ctx.lineTo(lockX + Math.cos(ang) * rLen, lockY + Math.sin(ang) * rLen);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 6. Dramatic thin vertical shaft of warm golden light spilling through the cracked gate onto ground (7.1s–8.2s)
+      if (shaftIntensity > 0.01) {
+        const crackHalf = lerp(4, 38, shaftIntensity);
+
+        // Bright vertical seam inside doorway
+        const seamGrad = ctx.createLinearGradient(W * 0.5, gateBaseY - gateH + 20, W * 0.5, gateBaseY);
+        seamGrad.addColorStop(0, `rgba(255, 245, 212, ${0.85 * shaftIntensity})`);
+        seamGrad.addColorStop(0.5, `rgba(255, 252, 235, ${1.0 * shaftIntensity})`);
+        seamGrad.addColorStop(1, `rgba(255, 223, 160, ${0.95 * shaftIntensity})`);
+        ctx.fillStyle = seamGrad;
+        ctx.fillRect(W * 0.5 - crackHalf, gateBaseY - gateH + 10, crackHalf * 2, gateH - 10);
+
+        // Floor golden light carpet spilling toward the standing human silhouette
+        const floorBeam = ctx.createLinearGradient(W * 0.5, gateBaseY, W * 0.5, H);
+        floorBeam.addColorStop(0, `rgba(255, 235, 182, ${0.72 * shaftIntensity})`);
+        floorBeam.addColorStop(0.45, `rgba(246, 198, 103, ${0.32 * shaftIntensity})`);
+        floorBeam.addColorStop(1, 'rgba(246, 198, 103, 0)');
+        ctx.fillStyle = floorBeam;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 - crackHalf, gateBaseY);
+        ctx.lineTo(W * 0.5 + crackHalf, gateBaseY);
+        ctx.lineTo(W * 0.5 + 260, H);
+        ctx.lineTo(W * 0.5 - 260, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 7. Lone human silhouette standing before the gate in weary patience
+      // Gradually transitions from cool moonlight rim -> warm golden rim as gate cracks open
+      const slump = lerp(1.0, 0.42, shaftIntensity);
+      const rimR = Math.round(lerp(168, 255, shaftIntensity));
+      const rimG = Math.round(lerp(202, 226, shaftIntensity));
+      const rimB = Math.round(lerp(248, 165, shaftIntensity));
+      const rimA = lerp(0.36, 0.82, shaftIntensity);
+      drawHumanSilhouette(
+        ctx,
+        W * 0.5,
+        1690,
+        0.96,
+        slump,
+        null,
+        `rgba(${rimR}, ${rimG}, ${rimB}, ${rimA})`
+      );
+
+      // Drifting low courtyard fog & rising golden particles
+      drawAtmosphericFog(ctx, t, 0.52, '145, 178, 225');
+      drawGoldenDust(ctx, t, 0.25 + beamAppear * 0.55, 0.72, 180, 1750);
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // SCENE 3 (8.2s – 11.4s): EMOTIONAL VOCAL CLIMAX — GATES SWING WIDE OPEN
+    // =========================================================================
+    function drawScene3(ctx, t, localT) {
+      const progress = clamp(localT / 3.2, 0, 1);
+
+      // Deep emotional musical pulse (~76 BPM smooth swell)
+      const pulseWave = 0.5 + 0.5 * Math.sin(localT * 4.9);
+      const gateSwing = lerp(0.28, 1.0, easeOutCubic(smoothstep(0.0, 1.75, localT)));
+
+      ctx.save();
+      // Sweeping cinematic camera push-in toward the open golden portal
+      const zoom = lerp(1.0, 1.09, progress) + pulseWave * 0.008;
+      ctx.translate(W * 0.5, H * 0.56);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W * 0.5, -H * 0.56);
+
+      // 1. Deep starry midnight sky warmed by the golden radiance
+      drawMidnightSky(ctx, 0, 1420, 0.65 + pulseWave * 0.2);
+      drawStarfield(ctx, t, 0.9, 980);
+      drawCrescentMoon(ctx, W * 0.5, 245, 58, 0.96);
+
+      // 2. Majestic volumetric warm golden-amber light rays fanning outward from the doorway
+      const portalX = W * 0.5;
+      const portalY = 1040;
+      ctx.save();
+      ctx.translate(portalX, portalY);
+      const rayCount = 15;
+      for (let i = 0; i < rayCount; i++) {
+        const spread = ((i / (rayCount - 1)) - 0.5) * Math.PI * 1.45;
+        const sway = Math.sin(t * 0.7 + i * 1.3) * 0.03;
+        ctx.save();
+        ctx.rotate(spread + sway);
+        const rayLen = 1280 + (i % 2 === 0 ? 180 : 0);
+        const rayW = 52 + (i % 3) * 24;
+        const rg = ctx.createLinearGradient(0, 0, 0, -rayLen);
+        rg.addColorStop(0, `rgba(255, 246, 214, ${0.38 + pulseWave * 0.14})`);
+        rg.addColorStop(0.4, `rgba(255, 223, 160, ${0.22 + pulseWave * 0.09})`);
+        rg.addColorStop(0.75, `rgba(246, 198, 103, ${0.08 + pulseWave * 0.04})`);
+        rg.addColorStop(1, 'rgba(246, 198, 103, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(-12, 0);
+        ctx.lineTo(12, 0);
+        ctx.lineTo(rayW, -rayLen);
+        ctx.lineTo(-rayW, -rayLen);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Central golden aura bloom filling the open archway
+      const portalBloom = ctx.createRadialGradient(portalX, portalY + 40, 20, portalX, portalY + 40, 740);
+      portalBloom.addColorStop(0, 'rgba(255, 253, 236, 0.95)');
+      portalBloom.addColorStop(0.32, `rgba(255, 223, 160, ${0.65 + pulseWave * 0.12})`);
+      portalBloom.addColorStop(0.68, `rgba(246, 198, 103, ${0.26 + pulseWave * 0.08})`);
+      portalBloom.addColorStop(1, 'rgba(246, 198, 103, 0)');
+      ctx.fillStyle = portalBloom;
+      ctx.fillRect(-100, 260, W + 200, 1500);
+
+      // 3. Grand ornate double gates swinging wide open symmetrically
+      const gateBaseY = 1410;
+      const gateW = 640;
+      const gateH = 880;
+      drawOrnateArchedGate(ctx, W * 0.5, gateBaseY, gateW, gateH, gateSwing, 1.0);
+
+      // Illuminated courtyard ground bathed in golden pathway light
+      const floorGrad = ctx.createLinearGradient(0, gateBaseY, 0, H);
+      floorGrad.addColorStop(0, '#18141a');
+      floorGrad.addColorStop(0.4, '#080b14');
+      floorGrad.addColorStop(1, '#03050a');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(-100, gateBaseY - 2, W + 200, H - gateBaseY + 140);
+
+      // Broad warm golden light carpet pouring out of the wide-open doorway
+      const carpetGrad = ctx.createLinearGradient(W * 0.5, gateBaseY, W * 0.5, H);
+      carpetGrad.addColorStop(0, `rgba(255, 240, 195, ${0.82 + pulseWave * 0.1})`);
+      carpetGrad.addColorStop(0.45, `rgba(246, 198, 103, ${0.38 + pulseWave * 0.08})`);
+      carpetGrad.addColorStop(1, 'rgba(246, 198, 103, 0.04)');
+      ctx.fillStyle = carpetGrad;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - 245 * gateSwing, gateBaseY);
+      ctx.lineTo(W * 0.5 + 245 * gateSwing, gateBaseY);
+      ctx.lineTo(W * 0.5 + 560, H + 40);
+      ctx.lineTo(W * 0.5 - 560, H + 40);
+      ctx.closePath();
+      ctx.fill();
+
+      // 4. Human silhouette straightens up with calm resolve and steps confidently forward into the golden doorway
+      const straighten = 1 - smoothstep(0.0, 0.7, localT);
+      const walkProgress = easeInOutCubic(smoothstep(0.35, 3.2, localT));
+      const humanFootY = lerp(1690, 1475, walkProgress);
+      const humanScale = lerp(0.96, 0.72, walkProgress);
+      const walkPhase = localT > 0.35 ? (localT - 0.35) * 4.4 : null;
+      drawHumanSilhouette(
+        ctx,
+        W * 0.5,
+        humanFootY,
+        humanScale,
+        straighten * 0.3,
+        walkPhase,
+        'rgba(255, 238, 188, 0.92)'
+      );
+
+      // 5. Rich upward drift of glowing golden particles, floating embers & delicate golden leaves
+      drawGoldenDust(ctx, t, 1.0, 1.55, 60, H - 60);
+
+      ctx.save();
+      for (const lf of GOLDEN_LEAVES) {
+        const lx = (((lf.x0 + lf.vx * localT + Math.sin(t * 2.2 + lf.phase) * 28) % W) + W) % W;
+        const ly = (((lf.y0 + lf.vy * localT) % (H + 120)) + (H + 120)) % (H + 120) - 60;
+        const rot = lf.rot0 + localT * lf.rotSpeed;
+
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(rot);
+        ctx.shadowColor = 'rgba(246, 198, 103, 0.75)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = `rgba(255, 220, 138, ${lf.alpha})`;
+        // Delicate tapered leaf shape
+        ctx.beginPath();
+        ctx.moveTo(-lf.size, 0);
+        ctx.quadraticCurveTo(0, -lf.size * 0.62, lf.size, 0);
+        ctx.quadraticCurveTo(0, lf.size * 0.62, -lf.size, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // SCENE 4 (11.4s – 14.27s): WIDE POETIC FINALE — ILLUMINATED PATHWAY
+    // =========================================================================
+    function drawScene4(ctx, t, localT) {
+      const progress = clamp(localT / 2.87, 0, 1);
+
+      ctx.save();
+      // Subtle graceful camera pull-back revealing the vast starry horizon
+      const zoom = lerp(1.06, 1.0, progress);
+      ctx.translate(W * 0.5, H * 0.52);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W * 0.5, -H * 0.52);
+
+      const horizonY = 1150;
+
+      // 1. Deep starry midnight-blue sky with warm horizon glow & glowing crescent moon high above
+      drawMidnightSky(ctx, 0, horizonY + 80, 0.82);
+      drawStarfield(ctx, t, 1.0, horizonY - 40);
+      drawCrescentMoon(ctx, W * 0.5, 310, 68, 1.0);
+
+      // Radiant warm golden horizon beacon where the pathway leads
+      const horizonBeacon = ctx.createRadialGradient(W * 0.5, horizonY, 12, W * 0.5, horizonY, 470);
+      horizonBeacon.addColorStop(0, 'rgba(255, 245, 212, 0.72)');
+      horizonBeacon.addColorStop(0.32, 'rgba(255, 223, 160, 0.34)');
+      horizonBeacon.addColorStop(0.7, 'rgba(246, 198, 103, 0.1)');
+      horizonBeacon.addColorStop(1, 'rgba(246, 198, 103, 0)');
+      ctx.fillStyle = horizonBeacon;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, horizonY, 470, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Soft layered silhouette hills framing the distant horizon
+      ctx.fillStyle = '#071124';
+      ctx.beginPath();
+      ctx.moveTo(-100, horizonY + 120);
+      ctx.quadraticCurveTo(180, horizonY - 125, 450, horizonY - 22);
+      ctx.quadraticCurveTo(730, horizonY - 135, W + 120, horizonY - 10);
+      ctx.lineTo(W + 120, horizonY + 180);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#040915';
+      ctx.beginPath();
+      ctx.moveTo(-100, horizonY + 180);
+      ctx.quadraticCurveTo(210, horizonY - 58, 490, horizonY + 12);
+      ctx.quadraticCurveTo(810, horizonY - 72, W + 120, horizonY + 28);
+      ctx.lineTo(W + 120, H + 100);
+      ctx.lineTo(-100, H + 100);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3. Luminous golden pathway winding gracefully toward the horizon
+      const pathGrad = ctx.createLinearGradient(W * 0.5, horizonY, W * 0.5, H);
+      pathGrad.addColorStop(0, 'rgba(255, 242, 202, 0.92)');
+      pathGrad.addColorStop(0.35, 'rgba(246, 198, 103, 0.52)');
+      pathGrad.addColorStop(0.78, 'rgba(175, 118, 52, 0.24)');
+      pathGrad.addColorStop(1, 'rgba(18, 15, 22, 0.55)');
+      ctx.fillStyle = pathGrad;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - 18, horizonY + 2);
+      ctx.lineTo(W * 0.5 + 18, horizonY + 2);
+      ctx.quadraticCurveTo(W * 0.5 + 120, 1480, W * 0.86, H + 40);
+      ctx.lineTo(W * 0.14, H + 40);
+      ctx.quadraticCurveTo(W * 0.5 - 120, 1480, W * 0.5 - 18, horizonY + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // 4. Warm glowing vintage streetlamp standing beside the golden pathway (right side)
+      const lampX = 768;
+      const lampBaseY = 1495;
+      const lampTopY = 930;
+      const lampPulse = 0.95 + 0.05 * Math.sin(t * 3.1);
+
+      // Streetlamp golden atmospheric halo
+      const lampHalo = ctx.createRadialGradient(lampX, lampTopY + 10, 10, lampX, lampTopY + 10, 320);
+      lampHalo.addColorStop(0, `rgba(255, 246, 215, ${0.75 * lampPulse})`);
+      lampHalo.addColorStop(0.3, `rgba(255, 223, 160, ${0.34 * lampPulse})`);
+      lampHalo.addColorStop(0.65, `rgba(246, 198, 103, ${0.12 * lampPulse})`);
+      lampHalo.addColorStop(1, 'rgba(246, 198, 103, 0)');
+      ctx.fillStyle = lampHalo;
+      ctx.beginPath();
+      ctx.arc(lampX, lampTopY + 10, 320, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ground light pool cast by the vintage streetlamp
+      const poolGlow = ctx.createRadialGradient(lampX - 45, lampBaseY + 25, 10, lampX - 45, lampBaseY + 25, 230);
+      poolGlow.addColorStop(0, `rgba(255, 223, 160, ${0.28 * lampPulse})`);
+      poolGlow.addColorStop(1, 'rgba(246, 198, 103, 0)');
+      ctx.fillStyle = poolGlow;
+      ctx.beginPath();
+      ctx.ellipse(lampX - 45, lampBaseY + 25, 230, 68, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Vintage ornate streetlamp silhouette
+      ctx.fillStyle = '#040811';
+      // Base pedestal
+      ctx.beginPath();
+      ctx.moveTo(lampX - 24, lampBaseY);
+      ctx.lineTo(lampX - 12, lampBaseY - 78);
+      ctx.lineTo(lampX + 12, lampBaseY - 78);
+      ctx.lineTo(lampX + 24, lampBaseY);
+      ctx.closePath();
+      ctx.fill();
+      // Tapered post
+      ctx.fillRect(lampX - 7, lampTopY + 55, 14, lampBaseY - lampTopY - 128);
+      // Crossbar ornament
+      ctx.fillRect(lampX - 26, lampTopY + 78, 52, 7);
+      // Glowing lantern glass
+      ctx.fillStyle = '#fff3cf';
+      ctx.beginPath();
+      ctx.moveTo(lampX - 24, lampTopY - 8);
+      ctx.lineTo(lampX + 24, lampTopY - 8);
+      ctx.lineTo(lampX + 16, lampTopY + 46);
+      ctx.lineTo(lampX - 16, lampTopY + 46);
+      ctx.closePath();
+      ctx.fill();
+      // Lantern silhouette cap, finial & mullions
+      ctx.fillStyle = '#040811';
+      ctx.beginPath();
+      ctx.moveTo(lampX - 36, lampTopY - 6);
+      ctx.quadraticCurveTo(lampX, lampTopY - 46, lampX + 36, lampTopY - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(lampX - 5, lampTopY - 34);
+      ctx.lineTo(lampX, lampTopY - 56);
+      ctx.lineTo(lampX + 5, lampTopY - 34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(lampX - 20, lampTopY + 45, 40, 12);
+      ctx.fillRect(lampX - 2.5, lampTopY - 8, 5, 54);
+
+      // 5. Lone human silhouette walking steadily forward along the illuminated pathway
+      const walkFootY = lerp(1555, 1345, progress);
+      const walkScale = lerp(0.76, 0.48, progress);
+      const walkCycle = localT * 4.2;
+      drawHumanSilhouette(
+        ctx,
+        W * 0.5,
+        walkFootY,
+        walkScale,
+        0,
+        walkCycle,
+        'rgba(255, 232, 175, 0.78)'
+      );
+
+      // 6. Delicate silhouette tree branches & leaves framing left & right edges
+      const branchSway = Math.sin(t * 1.1) * 8;
+      ctx.save();
+      ctx.strokeStyle = '#03060e';
+      ctx.fillStyle = '#03060e';
+      ctx.lineCap = 'round';
+
+      // Left framing branches
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(-40, 620);
+      ctx.quadraticCurveTo(110, 650, 225 + branchSway, 735);
+      ctx.stroke();
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(65, 645);
+      ctx.quadraticCurveTo(165, 615, 250 + branchSway * 1.2, 625);
+      ctx.moveTo(120, 680);
+      ctx.quadraticCurveTo(180, 740, 235 + branchSway, 795);
+      ctx.stroke();
+
+      // Right framing branches
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(W + 40, 520);
+      ctx.quadraticCurveTo(W - 115, 560, W - 235 - branchSway, 640);
+      ctx.stroke();
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(W - 85, 555);
+      ctx.quadraticCurveTo(W - 175, 520, W - 265 - branchSway * 1.1, 535);
+      ctx.moveTo(W - 140, 595);
+      ctx.quadraticCurveTo(W - 205, 655, W - 255 - branchSway, 710);
+      ctx.stroke();
+
+      // Silhouette leaf clusters along framing branches
+      const edgeLeaves = [
+        [155, 625], [205, 618], [248, 628], [195, 705], [232, 742], [225, 790], [115, 695],
+        [W - 165, 528], [W - 220, 526], [W - 262, 540], [W - 205, 615], [W - 242, 648], [W - 252, 702],
+      ];
+      for (const [lx, ly] of edgeLeaves) {
+        ctx.beginPath();
+        ctx.ellipse(lx + branchSway * 0.6, ly, 18, 7, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Foreground grass silhouettes along bottom corners
+      ctx.fillStyle = '#03060d';
+      ctx.beginPath();
+      ctx.moveTo(-60, H + 40);
+      ctx.quadraticCurveTo(110, H - 140, 290, H + 40);
+      ctx.moveTo(W + 60, H + 40);
+      ctx.quadraticCurveTo(W - 120, H - 150, W - 300, H + 40);
+      ctx.fill();
+
+      // 7. Peaceful golden light particles rising into the starry night
+      drawGoldenDust(ctx, t, 0.92, 0.9, 100, H - 80);
+
+      ctx.restore();
+    }
+
+    // Scene Renderer Dispatch
+    function renderSceneById(ctx, sceneId, t) {
+      const sc = SCENES[sceneId];
+      const localT = clamp(t - sc.start, 0, sc.end - sc.start);
+      ctx.clearRect(0, 0, W, H);
+      switch (sceneId) {
+        case 0: drawScene1(ctx, t, localT); break;
+        case 1: drawScene2(ctx, t, localT); break;
+        case 2: drawScene3(ctx, t, localT); break;
+        case 3: drawScene4(ctx, t, localT); break;
+      }
+    }
+
+    // =========================================================================
+    // VIGNETTE, CLIMAX GOLDEN BLOOM (8.25s) & POETIC UZBEK SUBTITLES
+    // =========================================================================
+
+    function drawVignetteAndGrain(ctx) {
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.drawImage(grainCanvas, 0, 0, W, H);
+      ctx.restore();
+
+      const vig = ctx.createRadialGradient(
+        W * 0.5,
+        H * 0.48,
+        W * 0.34,
+        W * 0.5,
+        H * 0.5,
+        H * 0.68
+      );
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(0.7, 'rgba(0, 0, 0, 0.24)');
+      vig.addColorStop(1, 'rgba(0, 0, 0, 0.76)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    /**
+     * Luminous warm golden bloom/flash marking the emotional vocal climax at 8.25s.
+     */
+    function drawClimaxBloom(ctx, t) {
+      const peakT = 8.25;
+      if (t < 7.82 || t > 8.95) return;
+
+      let intensity = 0;
+      if (t <= peakT) {
+        intensity = Math.pow((t - 7.82) / (peakT - 7.82), 2.2);
+      } else {
+        intensity = Math.pow(1 - (t - peakT) / (8.95 - peakT), 1.9);
+      }
+      if (intensity <= 0.005) return;
+
+      ctx.save();
+      const bg = ctx.createRadialGradient(W * 0.5, H * 0.54, 24, W * 0.5, H * 0.54, H * 0.72);
+      bg.addColorStop(0, `rgba(255, 253, 240, ${clamp(intensity * 0.96, 0, 0.98)})`);
+      bg.addColorStop(0.45, `rgba(255, 223, 160, ${clamp(intensity * 0.72, 0, 0.8)})`);
+      bg.addColorStop(1, `rgba(246, 198, 103, ${clamp(intensity * 0.34, 0, 0.45)})`);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    /**
+     * Warm cream-gold serif subtitles positioned cleanly in the lower-third safe zone.
+     */
+    function drawSubtitles(ctx, t) {
+      if (!state.hasStarted) return;
+
+      for (const cue of SUBTITLES) {
+        if (t < cue.start || t > cue.end) continue;
+
+        const fadeDur = 0.45;
+        const fadeIn = smoothstep(cue.start, cue.start + fadeDur, t);
+        const fadeOut = 1 - smoothstep(cue.end - fadeDur, cue.end, t);
+        const alpha = clamp(fadeIn * fadeOut, 0, 1);
+        if (alpha <= 0.01) continue;
+
+        const floatY = lerp(14, 0, easeOutCubic(fadeIn));
+        const baseY = H * 0.815 + floatY;
+        const lineHeight = 68;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = 'italic 600 50px "Playfair Display", Georgia, "Times New Roman", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Crisp dark shadow backdrop for high contrast
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.94)';
+        ctx.shadowBlur = 26;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 5;
+        ctx.fillStyle = '#fff5dc';
+
+        cue.lines.forEach((line, idx) => {
+          const ly = baseY + (idx - (cue.lines.length - 1) * 0.5) * lineHeight;
+          ctx.fillText(line, W * 0.5, ly);
+        });
+
+        // Subtle warm golden aura pass
+        ctx.shadowColor = 'rgba(246, 198, 103, 0.45)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 0;
+        cue.lines.forEach((line, idx) => {
+          const ly = baseY + (idx - (cue.lines.length - 1) * 0.5) * lineHeight;
+          ctx.fillText(line, W * 0.5, ly);
+        });
+
+        ctx.restore();
+        break;
+      }
+    }
+
+    // =========================================================================
+    // MASTER FRAME COMPOSITOR (0.55s Crossfades + Climax Bloom + Fade to Black)
+    // =========================================================================
+    function renderFrame(t) {
+      t = clamp(t, 0, TOTAL_DURATION);
+
+      // Identify active scene
+      let activeIdx = SCENES.length - 1;
+      for (let i = 0; i < SCENES.length; i++) {
+        if (t >= SCENES[i].start && t < SCENES[i].end) {
+          activeIdx = i;
+          break;
+        }
+      }
+
+      const activeScene = SCENES[activeIdx];
+      const nextIdx = activeIdx + 1;
+
+      mainCtx.clearRect(0, 0, W, H);
+
+      // Smooth 0.55s crossfade transitions between all consecutive scenes
+      if (nextIdx < SCENES.length && t > activeScene.end - CROSSFADE_DUR) {
+        const blend = smoothstep(activeScene.end - CROSSFADE_DUR, activeScene.end, t);
+        renderSceneById(ctxA, activeIdx, t);
+        renderSceneById(ctxB, nextIdx, t);
+
+        mainCtx.globalAlpha = 1;
+        mainCtx.drawImage(offA, 0, 0);
+        mainCtx.globalAlpha = blend;
+        mainCtx.drawImage(offB, 0, 0);
+        mainCtx.globalAlpha = 1;
+      } else {
+        renderSceneById(ctxA, activeIdx, t);
+        mainCtx.drawImage(offA, 0, 0);
+      }
+
+      // Subtle vignette & atmospheric grain
+      drawVignetteAndGrain(mainCtx);
+
+      // Emotional warm golden climax bloom at 8.25s
+      drawClimaxBloom(mainCtx, t);
+
+      // Synchronized subtitles (Scenes 1 & 2 only)
+      drawSubtitles(mainCtx, t);
+
+      // Graceful fade to pure black from 13.0s to 14.27s
+      if (t > 13.0) {
+        const endFade = smoothstep(13.0, TOTAL_DURATION, t);
+        mainCtx.fillStyle = `rgba(0, 0, 0, ${endFade})`;
+        mainCtx.fillRect(0, 0, W, H);
+      }
+    }
+
+    // =========================================================================
+    // PLAYBACK & AUDIO SYNC CONTROLLER
+    // =========================================================================
+    function setOverlayMode(mode) {
+      // mode: 'hidden' | 'play' | 'replay'
+      if (mode === 'hidden') {
+        overlayBtn.classList.add('opacity-0', 'pointer-events-none');
+        overlayBtn.classList.remove('opacity-100');
+      } else {
+        overlayBtn.classList.remove('opacity-0', 'pointer-events-none');
+        overlayBtn.classList.add('opacity-100');
+        if (mode === 'replay') {
+          playIcon.classList.add('hidden');
+          replayIcon.classList.remove('hidden');
+          overlayBtn.setAttribute('aria-label', 'Qayta ijro etish');
+        } else {
+          replayIcon.classList.add('hidden');
+          playIcon.classList.remove('hidden');
+          overlayBtn.setAttribute('aria-label', 'Ijro etish');
+        }
+      }
+    }
+
+    async function startPlayback() {
+      if (state.isEnded || state.currentTime >= TOTAL_DURATION - 0.04) {
+        state.currentTime = 0;
+        state.isEnded = false;
+        try {
+          if (state.audioReady) mediaTrack.currentTime = 0;
+        } catch (_) {}
+      }
+
+      state.hasStarted = true;
+      state.isPlaying = true;
+      state.lastTs = performance.now();
+      setOverlayMode('hidden');
+
+      // Attempt synced playback if local audio.mp4 or audio.mp3 exists
+      if (state.audioIndex < AUDIO_CANDIDATES.length) {
+        try {
+          if (Math.abs((mediaTrack.currentTime || 0) - state.currentTime) > 0.14) {
+            mediaTrack.currentTime = state.currentTime;
+          }
+          await mediaTrack.play();
+          state.audioActive = true;
+        } catch (_) {
+          // Seamless silent fallback to high-precision performance.now() timer
+          state.audioActive = false;
+        }
+      } else {
+        state.audioActive = false;
+      }
+    }
+
+    function pausePlayback() {
+      state.isPlaying = false;
+      try {
+        if (!mediaTrack.paused) mediaTrack.pause();
+      } catch (_) {}
+      setOverlayMode('play');
+    }
+
+    function togglePlayback() {
+      if (state.isPlaying) {
+        pausePlayback();
+      } else {
+        startPlayback();
+      }
+    }
+
+    // Smooth 60fps requestAnimationFrame loop
+    function animationLoop(now) {
+      if (state.isPlaying) {
+        if (
+          state.audioActive &&
+          !mediaTrack.paused &&
+          !mediaTrack.ended &&
+          mediaTrack.readyState >= 2 &&
+          !Number.isNaN(mediaTrack.currentTime)
+        ) {
+          // Strict timeline lock to audio.currentTime
+          state.currentTime = mediaTrack.currentTime;
+        } else {
+          // High-precision internal timer fallback
+          const dt = Math.min(0.1, Math.max(0, (now - state.lastTs) / 1000));
+          state.currentTime += dt;
+        }
+        state.lastTs = now;
+
+        if (state.currentTime >= TOTAL_DURATION) {
+          state.currentTime = TOTAL_DURATION;
+          state.isPlaying = false;
+          state.isEnded = true;
+          try {
+            if (!mediaTrack.paused) mediaTrack.pause();
+          } catch (_) {}
+          renderFrame(TOTAL_DURATION);
+          setOverlayMode('replay');
+        } else {
+          renderFrame(state.currentTime);
+        }
+      } else {
+        state.lastTs = now;
+      }
+
+      requestAnimationFrame(animationLoop);
+    }
+
+    // Clean mouse click, touch tap & Spacebar interactions
+    overlayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startPlayback();
+    });
+
+    mainCanvas.addEventListener('click', () => {
+      togglePlayback();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlayback();
+      }
+    });
+
+    // Initialize stage on window load
+    window.addEventListener('load', () => {
+      probeNextAudioSource();
+      renderFrame(0);
+      setOverlayMode('play');
+      requestAnimationFrame(animationLoop);
+
+      // Re-render once serif webfont finishes loading
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          if (!state.isPlaying) renderFrame(state.currentTime);
+        });
+      }
+    });
+  </script>
+</body>
+</html>
